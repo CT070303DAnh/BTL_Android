@@ -1,0 +1,16 @@
+// Tải model Neural Style Transfer (TensorFlow Lite) khi build
+project.ext.ASSET_DIR = projectDir.toString() + '/src/main/assets'
+
+task downloadPredictInt8(type: Download) {
+    src 'https://storage.googleapis.com/download.tensorflow.org/models/tflite/task_library/style_transfer/android/magenta_arbitrary-image-stylization-v1-256_int8_prediction_1.tflite'
+    dest project.ext.ASSET_DIR + '/predict_int8.tflite'
+    overwrite false
+}
+
+task downloadTransferInt8(type: Download) {
+    src 'https://storage.googleapis.com/download.tensorflow.org/models/tflite/task_library/style_transfer/android/magenta_arbitrary-image-stylization-v1-256_int8_transfer_1.tflite'
+    dest project.ext.ASSET_DIR + '/transfer_int8.tflite'
+    overwrite false
+}
+
+preBuild.dependsOn downloadPredictInt8, downloadTransferInt8
