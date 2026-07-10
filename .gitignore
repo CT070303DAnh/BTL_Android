@@ -19,3 +19,13 @@ build/
 app/build/
 .idea/
 local.propertiess
+
+# Local Python environments and generated server artifacts
+server/.venv/
+server/__pycache__/
+server/**/__pycache__/
+
+# Large local model files; keep them outside Git/GitHub's 100MB limit
+server/weights/
+server/gfpgan/weights/
+app/src/main/assets/restore/*.tflite
