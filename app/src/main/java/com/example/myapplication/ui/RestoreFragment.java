@@ -10,7 +10,6 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -26,9 +25,10 @@ import com.example.myapplication.R;
 import com.example.myapplication.data.GalleryRepository;
 import com.example.myapplication.data.SessionManager;
 import com.example.myapplication.ml.BitmapUtils;
-import com.example.myapplication.ml.restore.PhotoRestoreEngine;
-import com.example.myapplication.ml.restore.RestoreType;
+import com.example.myapplication.ml.restore.RemoteRestoreClient;
+import com.example.myapplication.ml.restore.RestoreModel;
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.button.MaterialButtonToggleGroup;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -38,22 +38,24 @@ import java.util.concurrent.Executors;
 
 public class RestoreFragment extends Fragment {
 
-    private ImageView previewImage;
+    private BeforeAfterImageView previewImage;
     private TextView statusText;
     private ProgressBar progressBar;
     private MaterialButton pickButton;
     private MaterialButton pickSampleButton;
     private MaterialButton restoreButton;
     private MaterialButton saveToDeviceButton;
+    private MaterialButtonToggleGroup restoreModelGroup;
 
     private Uri selectedUri;
     private String selectedAssetPath;
     private Bitmap restoredBitmap;
-    private PhotoRestoreEngine engine;
+    private RestoreModel selectedRestoreModel = RestoreModel.GFPGAN;
+    private RemoteRestoreClient remoteRestoreClient;
     private GalleryRepository galleryRepository;
     private SessionManager sessionManager;
     private ExecutorService executor;
-    private boolean engineReady;
+    private boolean remoteReady;
 
     private final ActivityResultLauncher<String> pickImageLauncher =
             registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
@@ -61,9 +63,10 @@ public class RestoreFragment extends Fragment {
                     selectedUri = uri;
                     selectedAssetPath = null;
                     restoredBitmap = null;
+                    previewImage.clearComparison();
                     previewImage.setImageURI(uri);
                     statusText.setText(R.string.restore_image_selected);
-                    restoreButton.setEnabled(engineReady);
+                    restoreButton.setEnabled(remoteReady);
                     saveToDeviceButton.setEnabled(false);
                 }
             });
@@ -101,74 +104,68 @@ public class RestoreFragment extends Fragment {
         pickSampleButton = view.findViewById(R.id.btnRestorePickSampleImage);
         restoreButton = view.findViewById(R.id.btnRestorePhoto);
         saveToDeviceButton = view.findViewById(R.id.btnRestoreSaveToDevice);
+        restoreModelGroup = view.findViewById(R.id.restoreModelGroup);
 
         galleryRepository = new GalleryRepository(requireContext());
         sessionManager = new SessionManager(requireContext());
+        remoteRestoreClient = new RemoteRestoreClient(requireContext());
         executor = Executors.newSingleThreadExecutor();
 
         pickButton.setOnClickListener(v -> pickImageLauncher.launch("image/*"));
         pickSampleButton.setOnClickListener(v -> showSampleImagePicker());
         restoreButton.setOnClickListener(v -> runPhotoRestore());
         saveToDeviceButton.setOnClickListener(v -> requestSaveRestoredImage());
-        restoreButton.setEnabled(false);
-
-        initEngine();
-    }
-
-    private void initEngine() {
-        statusText.setText(R.string.restore_loading_model);
-        progressBar.setVisibility(View.VISIBLE);
-        executor.execute(() -> {
-            PhotoRestoreEngine localEngine = new PhotoRestoreEngine(requireContext());
-            boolean ok = localEngine.initialize();
-            requireActivity().runOnUiThread(() -> {
-                progressBar.setVisibility(View.GONE);
-                if (ok) {
-                    engine = localEngine;
-                    engineReady = true;
-                    statusText.setText(R.string.restore_ready);
-                    restoreButton.setEnabled(selectedUri != null || selectedAssetPath != null);
-                } else {
-                    engineReady = false;
-                    statusText.setText(R.string.restore_model_missing);
-                    restoreButton.setEnabled(false);
-                }
-            });
+        restoreModelGroup.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
+            if (isChecked) {
+                selectedRestoreModel = restoreModelForButton(checkedId);
+            }
         });
+        remoteReady = true;
+        restoreButton.setEnabled(false);
+        statusText.setText(R.string.restore_ready);
     }
 
     private void runPhotoRestore() {
-        if (!engineReady || (selectedUri == null && selectedAssetPath == null)) {
+        if (!remoteReady || (selectedUri == null && selectedAssetPath == null)) {
             return;
         }
 
         restoreButton.setEnabled(false);
         pickButton.setEnabled(false);
         pickSampleButton.setEnabled(false);
+        restoreModelGroup.setEnabled(false);
         saveToDeviceButton.setEnabled(false);
         progressBar.setVisibility(View.VISIBLE);
         statusText.setText(R.string.restore_processing);
 
         executor.execute(() -> {
             try {
+                RestoreModel restoreModel = selectedRestoreModel;
                 Bitmap source = selectedAssetPath != null
                         ? BitmapUtils.loadFromAsset(requireContext(), selectedAssetPath, 1600)
                         : BitmapUtils.loadFromUri(requireContext(), selectedUri, 1600);
-                Bitmap result = engine.restore(source);
+                Bitmap result = remoteRestoreClient.restore(source, restoreModel);
                 galleryRepository.saveImage(
                         sessionManager.getUserId(),
                         result,
-                        RestoreType.BASIC_RESTORE.displayName
+                        restoreModel.displayName,
+                        getString(R.string.history_type_restore),
+                        0,
+                        0,
+                        0,
+                        0,
+                        0
                 );
                 requireActivity().runOnUiThread(() -> {
                     restoredBitmap = result;
-                    previewImage.setImageBitmap(result);
+                    previewImage.showComparison(source, result);
                     progressBar.setVisibility(View.GONE);
                     statusText.setText(R.string.restore_success);
                     Toast.makeText(requireContext(), R.string.saved_to_gallery, Toast.LENGTH_SHORT).show();
                     restoreButton.setEnabled(true);
                     pickButton.setEnabled(true);
                     pickSampleButton.setEnabled(true);
+                    restoreModelGroup.setEnabled(true);
                     saveToDeviceButton.setEnabled(true);
                 });
             } catch (Exception e) {
@@ -178,10 +175,21 @@ public class RestoreFragment extends Fragment {
                     restoreButton.setEnabled(true);
                     pickButton.setEnabled(true);
                     pickSampleButton.setEnabled(true);
+                    restoreModelGroup.setEnabled(true);
                     saveToDeviceButton.setEnabled(restoredBitmap != null);
                 });
             }
         });
+    }
+
+    private RestoreModel restoreModelForButton(int checkedId) {
+        if (checkedId == R.id.btnRestoreModelOpenCv) {
+            return RestoreModel.OPENCV;
+        }
+        if (checkedId == R.id.btnRestoreModelGfpgan) {
+            return RestoreModel.GFPGAN;
+        }
+        return RestoreModel.GFPGAN;
     }
 
     private void showSampleImagePicker() {
@@ -221,11 +229,12 @@ public class RestoreFragment extends Fragment {
         selectedAssetPath = assetPath;
         selectedUri = null;
         restoredBitmap = null;
+        previewImage.clearComparison();
         try {
             Bitmap sample = BitmapUtils.loadFromAsset(requireContext(), assetPath, 1600);
             previewImage.setImageBitmap(sample);
             statusText.setText(R.string.restore_image_selected);
-            restoreButton.setEnabled(engineReady);
+            restoreButton.setEnabled(remoteReady);
             saveToDeviceButton.setEnabled(false);
         } catch (IOException e) {
             Toast.makeText(requireContext(), e.getMessage(), Toast.LENGTH_SHORT).show();
@@ -273,9 +282,6 @@ public class RestoreFragment extends Fragment {
 
     @Override
     public void onDestroyView() {
-        if (engine != null) {
-            engine.close();
-        }
         if (executor != null) {
             executor.shutdownNow();
         }

@@ -23,6 +23,10 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.GalleryV
     public interface OnGalleryActionListener {
         void onItemClick(GalleryItem item);
 
+        void onFavoriteClick(GalleryItem item);
+
+        void onDeleteClick(GalleryItem item);
+
         void onItemLongClick(GalleryItem item);
     }
 
@@ -54,8 +58,11 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.GalleryV
                 .load(new File(item.filePath))
                 .centerCrop()
                 .into(holder.image);
-        holder.meta.setText(item.styleName + " · " + GalleryRepository.formatDate(item.createdAt));
+        holder.meta.setText(item.styleName + " - " + GalleryRepository.formatDate(item.createdAt));
+        holder.favorite.setText(item.favorite ? "★" : "☆");
         holder.itemView.setOnClickListener(v -> listener.onItemClick(item));
+        holder.favorite.setOnClickListener(v -> listener.onFavoriteClick(item));
+        holder.delete.setOnClickListener(v -> listener.onDeleteClick(item));
         holder.itemView.setOnLongClickListener(v -> {
             listener.onItemLongClick(item);
             return true;
@@ -70,11 +77,15 @@ public class GalleryAdapter extends RecyclerView.Adapter<GalleryAdapter.GalleryV
     static class GalleryViewHolder extends RecyclerView.ViewHolder {
         final ImageView image;
         final TextView meta;
+        final TextView favorite;
+        final TextView delete;
 
         GalleryViewHolder(@NonNull View itemView) {
             super(itemView);
             image = itemView.findViewById(R.id.galleryImage);
             meta = itemView.findViewById(R.id.galleryMeta);
+            favorite = itemView.findViewById(R.id.galleryFavorite);
+            delete = itemView.findViewById(R.id.galleryDelete);
         }
     }
 }

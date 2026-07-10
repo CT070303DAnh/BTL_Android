@@ -3,8 +3,12 @@ package com.example.myapplication.ml;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
+import android.graphics.Paint;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Build;
@@ -13,9 +17,11 @@ import android.provider.MediaStore;
 
 import androidx.annotation.DrawableRes;
 import androidx.appcompat.content.res.AppCompatResources;
+import androidx.core.content.FileProvider;
 import androidx.core.graphics.drawable.DrawableCompat;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -119,6 +125,69 @@ public final class BitmapUtils {
                 || lower.endsWith(".webp");
     }
 
+    public static Bitmap applyAdjustments(
+            Bitmap source,
+            int brightness,
+            int contrast,
+            int saturation,
+            int sharpness
+    ) {
+        float contrastValue = 1f + contrast / 100f;
+        float brightnessValue = brightness * 2.55f;
+        float saturationValue = 1f + saturation / 100f;
+
+        ColorMatrix contrastMatrix = new ColorMatrix(new float[]{
+                contrastValue, 0, 0, 0, brightnessValue,
+                0, contrastValue, 0, 0, brightnessValue,
+                0, 0, contrastValue, 0, brightnessValue,
+                0, 0, 0, 1, 0
+        });
+        ColorMatrix saturationMatrix = new ColorMatrix();
+        saturationMatrix.setSaturation(saturationValue);
+        contrastMatrix.postConcat(saturationMatrix);
+
+        Bitmap adjusted = Bitmap.createBitmap(
+                source.getWidth(),
+                source.getHeight(),
+                Bitmap.Config.ARGB_8888
+        );
+        Canvas canvas = new Canvas(adjusted);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        paint.setColorFilter(new ColorMatrixColorFilter(contrastMatrix));
+        canvas.drawBitmap(source, 0, 0, paint);
+
+        if (sharpness <= 0) {
+            return adjusted;
+        }
+        Bitmap sharpened = sharpen(adjusted, sharpness / 100f);
+        adjusted.recycle();
+        return sharpened;
+    }
+
+    public static Intent createShareIntent(Context context, Bitmap bitmap) throws IOException {
+        File cacheDir = new File(context.getCacheDir(), "shared");
+        if (!cacheDir.exists() && !cacheDir.mkdirs()) {
+            throw new IOException("Khong tao duoc thu muc chia se");
+        }
+        File file = new File(cacheDir, "artstyle_share_" + System.currentTimeMillis() + ".jpg");
+        try (FileOutputStream out = new FileOutputStream(file)) {
+            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)) {
+                throw new IOException("Khong ghi duoc anh chia se");
+            }
+        }
+
+        Uri uri = FileProvider.getUriForFile(
+                context,
+                context.getPackageName() + ".fileprovider",
+                file
+        );
+        Intent intent = new Intent(Intent.ACTION_SEND);
+        intent.setType("image/jpeg");
+        intent.putExtra(Intent.EXTRA_STREAM, uri);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        return intent;
+    }
+
     public static Bitmap scaleDown(Bitmap source, int maxSize) {
         int width = source.getWidth();
         int height = source.getHeight();
@@ -133,5 +202,54 @@ public final class BitmapUtils {
             source.recycle();
         }
         return scaled;
+    }
+
+    private static Bitmap sharpen(Bitmap source, float amount) {
+        int width = source.getWidth();
+        int height = source.getHeight();
+        int[] input = new int[width * height];
+        int[] output = new int[width * height];
+        source.getPixels(input, 0, width, 0, 0, width, height);
+
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                int index = y * width + x;
+                if (x == 0 || y == 0 || x == width - 1 || y == height - 1) {
+                    output[index] = input[index];
+                    continue;
+                }
+
+                int center = input[index];
+                int left = input[index - 1];
+                int right = input[index + 1];
+                int top = input[index - width];
+                int bottom = input[index + width];
+                int r = sharpenChannel(center, left, right, top, bottom, 16, amount);
+                int g = sharpenChannel(center, left, right, top, bottom, 8, amount);
+                int b = sharpenChannel(center, left, right, top, bottom, 0, amount);
+                output[index] = (0xFF << 24) | (r << 16) | (g << 8) | b;
+            }
+        }
+
+        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        bitmap.setPixels(output, 0, width, 0, 0, width, height);
+        return bitmap;
+    }
+
+    private static int sharpenChannel(
+            int center,
+            int left,
+            int right,
+            int top,
+            int bottom,
+            int shift,
+            float amount
+    ) {
+        int c = (center >> shift) & 0xFF;
+        int blur = (((left >> shift) & 0xFF)
+                + ((right >> shift) & 0xFF)
+                + ((top >> shift) & 0xFF)
+                + ((bottom >> shift) & 0xFF)) / 4;
+        return Math.min(255, Math.max(0, Math.round(c + (c - blur) * amount)));
     }
 }

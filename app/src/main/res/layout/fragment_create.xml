@@ -17,7 +17,7 @@
             app:cardCornerRadius="16dp"
             app:cardElevation="4dp">
 
-            <ImageView
+            <com.example.myapplication.ui.BeforeAfterImageView
                 android:id="@+id/previewImage"
                 android:layout_width="match_parent"
                 android:layout_height="280dp"
@@ -58,6 +58,22 @@
             android:layout_marginTop="8dp"
             android:text="@string/pick_sample_image" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnPickCustomStyle"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/pick_custom_style" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnPickPhoneStyle"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/pick_phone_style" />
+
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -73,12 +89,112 @@
             android:orientation="horizontal"
             app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
 
+        <TextView
+            android:id="@+id/styleStrengthText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/style_strength_default"
+            android:textStyle="bold" />
+
+        <com.google.android.material.slider.Slider
+            android:id="@+id/styleStrengthSlider"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:value="80"
+            android:valueFrom="0"
+            android:valueTo="100"
+            android:stepSize="5" />
+
+        <TextView
+            android:id="@+id/brightnessText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/brightness_value_default"
+            android:textStyle="bold" />
+
+        <com.google.android.material.slider.Slider
+            android:id="@+id/brightnessSlider"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:value="0"
+            android:valueFrom="-50"
+            android:valueTo="50"
+            android:stepSize="5" />
+
+        <TextView
+            android:id="@+id/contrastText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/contrast_value_default"
+            android:textStyle="bold" />
+
+        <com.google.android.material.slider.Slider
+            android:id="@+id/contrastSlider"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:value="0"
+            android:valueFrom="-50"
+            android:valueTo="50"
+            android:stepSize="5" />
+
+        <TextView
+            android:id="@+id/saturationText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/saturation_value_default"
+            android:textStyle="bold" />
+
+        <com.google.android.material.slider.Slider
+            android:id="@+id/saturationSlider"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:value="0"
+            android:valueFrom="-50"
+            android:valueTo="50"
+            android:stepSize="5" />
+
+        <TextView
+            android:id="@+id/sharpnessText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/sharpness_value_default"
+            android:textStyle="bold" />
+
+        <com.google.android.material.slider.Slider
+            android:id="@+id/sharpnessSlider"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:value="0"
+            android:valueFrom="0"
+            android:valueTo="100"
+            android:stepSize="5" />
+
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnCreateArt"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:text="@string/create_art" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnApplyAdjustments"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:enabled="false"
+            android:text="@string/apply_adjustments" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnShareImage"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:enabled="false"
+            android:text="@string/share_facebook" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnSaveToDevice"
